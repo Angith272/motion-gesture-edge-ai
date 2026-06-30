@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Motion Gesture Classifier</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-deep: #05050a;
+            --glass-bg: rgba(20, 20, 30, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --neon-blue: #00f2fe;
+            --neon-purple: #9b51e0;
+            --neon-green: #00ff87;
+            --neon-pink: #ff007f;
+            --text-main: #ffffff;
+            --text-muted: #8b9bb4;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at top, #16162a 0%, var(--bg-deep) 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2.5rem 1rem;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Panel Core */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            padding: 1.8rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+            width: 100%;
+            max-width: 900px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        header h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 30px rgba(155, 81, 224, 0.3);
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .dashboard-grid {
+            width: 100%;
+            max-width: 1000px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        @media (min-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .span-full {
+                grid-column: span 2;
+            }
+        }
+
+        /* Controls Section */
+        .controls-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.2rem;
+        }
+
+        .btn-start {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #fff;
+            background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+            border: none;
+            padding: 1rem 3rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 30px rgba(0, 242, 254, 0.7);
+        }
+
+        .status-badges {
+            display: flex;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            padding: 0.4rem 1rem;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            transition: all 0.3s ease;
+        }
+
+        .badge.active {
+            background: rgba(0, 242, 254, 0.15);
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
+        }
+
+        /* Sensor Metrics Row */
+        .sensor-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            width: 100%;
+        }
+
+        .metric-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 1.2rem;
+        }
+
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.8rem;
+        }
+
+        .axis-label {
+            font-size: 0.85rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .axis-sub {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-family: 'Courier New', monospace; 
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .metric-value .unit {
+            font-size: 0.8rem;
+            font-family: 'Outfit', sans-serif;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            .sensor-metrics {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Hero Confidence Badge */
+        .hero-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 200px;
+            position: relative;
+            transition: all 0.5s ease;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-output {
+            font-size: 3rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        /* State Classes for Hero Output */
+        .state-idle { border-color: rgba(0, 255, 135, 0.3); }
+        .state-idle .hero-output { color: var(--neon-green); text-shadow: 0 0 20px rgba(0, 255, 135, 0.6); }
+        
+        .state-circle { border-color: rgba(0, 242, 254, 0.3); }
+        .state-circle .hero-output { color: var(--neon-blue); text-shadow: 0 0 20px rgba(0, 242, 254, 0.6); }
+        
+        .state-wave { border-color: rgba(255, 0, 127, 0.3); }
+        .state-wave .hero-output { color: var(--neon-pink); text-shadow: 0 0 20px rgba(255, 0, 127, 0.6); }
+
+        /* Probabilities Section */
+        .probabilities-card {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .prob-row {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .prob-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .prob-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .prob-bar-fill {
+            height: 100%;
+            width: 0%; 
+            border-radius: 5px;
+            transition: width 0.15s ease-out;
+        }
+
+        #fillCircle { background: linear-gradient(90deg, #00f2fe, #4facfe); box-shadow: 0 0 10px rgba(0, 242, 254, 0.5); }
+        #fillWave { background: linear-gradient(90deg, #ff007f, #9b51e0); box-shadow: 0 0 10px rgba(255, 0, 127, 0.5); }
+        #fillIdle { background: linear-gradient(90deg, #00ff87, #60efff); box-shadow: 0 0 10px rgba(0, 255, 135, 0.5); }
+
+        /* Canvas Section */
+        .canvas-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #waveformCanvas {
+            width: 100%;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 1rem;
+        }
+
+        footer {
+            margin-top: auto;
+            padding-top: 4rem;
+            text-align: center;
+        }
+
+        .signature {
+            font-size: 1rem;
+            font-weight: 300;
+            color: var(--text-muted);
+            letter-spacing: 2px;
+        }
+
+        .signature span {
+            color: var(--neon-blue);
+            font-weight: 600;
+        }
+
+        /* Basic Animations */
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Real-Time Motion Gesture Classifier</h1>
+        <p>AI-Assisted Telemetry Engine</p>
+    </header>
+
+    <div class="dashboard-grid">
+        
+        <div class="glass-panel controls-card">
+            <button class="btn-start" id="btnStart">Start Sensors</button>
+            <div class="status-badges">
+                <div class="badge" id="badgeGen">Generic</div>
+                <div class="badge" id="badgeHW">HW Motion</div>
+                <div class="badge" id="badgeSW">SW Filter</div>
+            </div>
+        </div>
+
+        <div class="sensor-metrics span-full">
+            <div class="glass-panel metric-card">
+                <div class="metric-header">
+                    <span class="axis-label" style="color: var(--neon-blue);">AXIS X</span>
+                    <span class="axis-sub">Pitch</span>
+                </div>
+                <div class="metric-value" id="valX">0.000<span class="unit"> m/s²</span></div>
+            </div>
+            
+            <div class="glass-panel metric-card">
+                <div class="metric-header">
+                    <span class="axis-label" style="color: var(--neon-green);">AXIS Y</span>
+                    <span class="axis-sub">Roll</span>
+                </div>
+                <div class="metric-value" id="valY">0.000<span class="unit"> m/s²</span></div>
+            </div>
+
+            <div class="glass-panel metric-card">
+                <div class="metric-header">
+                    <span class="axis-label" style="color: var(--neon-purple);">AXIS Z</span>
+                    <span class="axis-sub">Yaw</span>
+                </div>
+                <div class="metric-value" id="valZ">0.000<span class="unit"> m/s²</span></div>
+            </div>
+        </div>
+
+        <div class="glass-panel hero-card" id="heroCard">
+            <div class="card-title">Live Prediction</div>
+            <div class="hero-output" id="outText">STANDBY</div>
+        </div>
+
+        <div class="glass-panel probabilities-card span-full">
+            <div class="card-title" style="margin-bottom: 0;">Model Probabilities</div>
+            
+            <div class="prob-row">
+                <div class="prob-labels">
+                    <span>Circle</span>
+                    <span id="valCircle">0%</span>
+                </div>
+                <div class="prob-bar-bg"><div class="prob-bar-fill" id="fillCircle"></div></div>
+            </div>
+
+            <div class="prob-row">
+                <div class="prob-labels">
+                    <span>Wave</span>
+                    <span id="valWave">0%</span>
+                </div>
+                <div class="prob-bar-bg"><div class="prob-bar-fill" id="fillWave"></div></div>
+            </div>
+
+            <div class="prob-row">
+                <div class="prob-labels">
+                    <span>Idle</span>
+                    <span id="valIdle">0%</span>
+                </div>
+                <div class="prob-bar-bg"><div class="prob-bar-fill" id="fillIdle"></div></div>
+            </div>
+        </div>
+
+        <div class="glass-panel canvas-card span-full">
+            <div class="card-title" style="align-self: flex-start; margin-bottom: 0;">Live Accelerometer Data</div>
+            <canvas id="waveformCanvas"></canvas>
+        </div>
+
+    </div>
+
+    <footer>
+        <div class="signature">Created by <span>Angith.</span></div>
+    </footer>
+
+    <script src="edge-impulse-standalone.js"></script>
+    <script src="run-impulse.js"></script>
+
+    <script>
+        // ==========================================
+        // UI ELEMENTS
+        // ==========================================
+        const btnStart = document.getElementById('btnStart');
+        const heroCard = document.getElementById('heroCard');
+        const outText = document.getElementById('outText');
+        
+        const valX = document.getElementById('valX');
+        const valY = document.getElementById('valY');
+        const valZ = document.getElementById('valZ');
+        
+        const uiBars = {
+            'Vertical_Circle': { val: document.getElementById('valCircle'), fill: document.getElementById('fillCircle') },
+            'Wave': { val: document.getElementById('valWave'), fill: document.getElementById('fillWave') },
+            'Idle': { val: document.getElementById('valIdle'), fill: document.getElementById('fillIdle') }
+        };
+
+        // ==========================================
+        // SENSOR & ML BUFFER STATE
+        // ==========================================
+        const FREQUENCY = 62.5; // From assignment requirements
+        const INTERVAL_MS = 1000 / FREQUENCY; // ~16ms interval
+        const WINDOW_SIZE_MS = 2000;
+        const REQUIRED_SAMPLES = Math.floor(WINDOW_SIZE_MS / INTERVAL_MS); // 125 samples per window
+        const BUFFER_LENGTH = REQUIRED_SAMPLES * 3; // 375 elements
+        
+        let sensorBuffer = []; // Holds [x,y,z, x,y,z...] structure
+        let isRunning = false;
+        let activeEngine = null;
+        
+        // Decoupled sensor latest values
+        let latestX = 0, latestY = 0, latestZ = 0;
+        let sensorActive = false;
+
+        // ==========================================
+        // SENSOR ACQUISITION PIPELINE
+        // ==========================================
+        btnStart.addEventListener('click', async () => {
+            if (isRunning) return;
+
+            // Tier 1: Modern iOS/Safari permission request
+            if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                try {
+                    const permission = await DeviceMotionEvent.requestPermission();
+                    if (permission !== 'granted') {
+                        alert("Sensor permission denied.");
+                        return;
+                    }
+                } catch (e) {
+                    console.error("Permission error: ", e);
+                }
+            }
+
+            startSensors();
+            
+            // Update UI State visually
+            btnStart.textContent = "SENSORS ONLINE";
+            btnStart.style.background = "linear-gradient(135deg, #00ff87 0%, #60efff 100%)";
+            btnStart.style.boxShadow = "0 0 20px rgba(0, 255, 135, 0.4)";
+            isRunning = true;
+        });
+
+        function startSensors() {
+            // Decoupled Architecture: Hardware Listener purely updates latestX, Y, Z
+            window.addEventListener("devicemotion", (event) => {
+                let acc = event.acceleration;
+                
+                // Tier 3: Soft Gravity Filter Fallback
+                if (!acc || acc.x === null) {
+                    acc = event.accelerationIncludingGravity;
+                    document.getElementById('badgeSW').classList.add('active');
+                } else {
+                    document.getElementById('badgeHW').classList.add('active');
+                }
+
+                if (acc && acc.x !== null) {
+                    latestX = acc.x;
+                    latestY = acc.y;
+                    latestZ = acc.z;
+                    sensorActive = true;
+                }
+            }, true);
+
+            // Execute buffer collection at exactly 62.5Hz
+            setInterval(processSensorData, INTERVAL_MS);
+        }
+
+        function processSensorData() {
+            if (!sensorActive) return;
+
+            // Update visual metric cards with latest values
+            valX.innerHTML = `${latestX.toFixed(3)}<span class="unit"> m/s²</span>`;
+            valY.innerHTML = `${latestY.toFixed(3)}<span class="unit"> m/s²</span>`;
+            valZ.innerHTML = `${latestZ.toFixed(3)}<span class="unit"> m/s²</span>`;
+
+            // Push latest values to our sliding data buffer
+            sensorBuffer.push(latestX, latestY, latestZ);
+            
+            // Cap window size
+            if (sensorBuffer.length > BUFFER_LENGTH) {
+                // Remove the oldest x, y, z (3 elements) to keep size exact
+                sensorBuffer.splice(0, sensorBuffer.length - BUFFER_LENGTH);
+            }
+
+            runInference();
+        }
+
+        // ==========================================
+        // WEBASSEMBLY (WASM) INFERENCE LOOP
+        // ==========================================
+        async function runInference() {
+            if (sensorBuffer.length < BUFFER_LENGTH) return; // Wait until buffer has exactly 2 seconds of data
+
+            // Initialize the Edge Impulse WASM module safely
+            if (!activeEngine && typeof EdgeImpulseClassifier !== 'undefined') {
+                activeEngine = new EdgeImpulseClassifier();
+                try {
+                    await activeEngine.init();
+                } catch(e) {
+                    console.error("Classifier init failed:", e);
+                    activeEngine = null;
+                    return;
+                }
+            }
+
+            if (activeEngine) {
+                try {
+                    let result = activeEngine.classify(sensorBuffer);
+                    
+                    if (result && result.results) {
+                        let classifications = {};
+                        for (let res of result.results) {
+                            classifications[res.label] = res.value;
+                        }
+                        updatePredictions(classifications);
+                    }
+                } catch(e) {
+                    console.error("WASM Module classify crashed:", e);
+                }
+            }
+        }
+
+        function updatePredictions(classifications) {
+            let highestProb = 0;
+            let predictedGesture = 'STANDBY';
+
+            // Loop through the outputs mapped by WASM
+            for (let label in classifications) {
+                let prob = classifications[label] * 100;
+                
+                // Map Edge Impulse labels to our HTML UI layout
+                let uiTarget = null;
+                let lowerLabel = label.toLowerCase();
+                
+                if (lowerLabel.includes('circle')) uiTarget = uiBars['Vertical_Circle'];
+                else if (lowerLabel.includes('wave')) uiTarget = uiBars['Wave'];
+                else if (lowerLabel.includes('idle')) uiTarget = uiBars['Idle'];
+
+                // Animate bars
+                if (uiTarget) {
+                    uiTarget.val.textContent = `${prob.toFixed(1)}%`;
+                    uiTarget.fill.style.width = `${prob}%`;
+                }
+
+                // Track highest confidence gesture
+                if (prob > highestProb) {
+                    highestProb = prob;
+                    predictedGesture = label;
+                }
+            }
+
+            // Update the big Hero Card if the model is confident
+            if (highestProb > 60) {
+                let formattedGesture = predictedGesture.toUpperCase().replace('_', ' ');
+                outText.textContent = formattedGesture;
+                
+                // Reset dynamic styling classes
+                heroCard.className = "glass-panel hero-card"; 
+                
+                if (formattedGesture.includes('IDLE')) heroCard.classList.add('state-idle');
+                if (formattedGesture.includes('CIRCLE')) heroCard.classList.add('state-circle');
+                if (formattedGesture.includes('WAVE')) heroCard.classList.add('state-wave');
+            }
+        }
+
+        // ==========================================
+        // CANVAS WAVEFORM VISUALIZER
+        // ==========================================
+        const canvas = document.getElementById('waveformCanvas');
+        const ctx = canvas.getContext('2d');
+        let dpr = window.devicePixelRatio || 1;
+        
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = 180 * dpr;
+            ctx.scale(dpr, dpr);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function drawWaveform() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (sensorBuffer.length > 0) {
+                const mid = (180 / 2); // Center baseline
+                const scaleY = 5; // Math amplification factor for visual clarity
+                const stepX = (canvas.width / dpr) / REQUIRED_SAMPLES;
+
+                // Trace X Axis (Blue)
+                ctx.beginPath();
+                ctx.strokeStyle = '#00f2fe';
+                ctx.lineWidth = 1.5;
+                for(let i=0; i < sensorBuffer.length; i+=3) {
+                    ctx.lineTo((i/3) * stepX, mid - (sensorBuffer[i] * scaleY));
+                }
+                ctx.stroke();
+
+                // Trace Y Axis (Green)
+                ctx.beginPath();
+                ctx.strokeStyle = '#00ff87';
+                for(let i=1; i < sensorBuffer.length; i+=3) {
+                    ctx.lineTo(Math.floor(i/3) * stepX, mid - (sensorBuffer[i] * scaleY));
+                }
+                ctx.stroke();
+
+                // Trace Z Axis (Purple)
+                ctx.beginPath();
+                ctx.strokeStyle = '#9b51e0';
+                for(let i=2; i < sensorBuffer.length; i+=3) {
+                    ctx.lineTo(Math.floor(i/3) * stepX, mid - (sensorBuffer[i] * scaleY));
+                }
+                ctx.stroke();
+            }
+            requestAnimationFrame(drawWaveform);
+        }
+        drawWaveform();
+    </script>
+</body>
+</html>
